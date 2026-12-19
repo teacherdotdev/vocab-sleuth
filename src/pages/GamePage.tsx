@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import type { GradeId, GradeMeta } from '../types'
-import { GRADES, getGrade } from '../lib/grades'
-import { loadSelectedGrade, saveSelectedGrade } from '../lib/storage'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { DEFAULT_WORD_LENGTH, LIST_PREFIX, getSource, type GameSource } from '../lib/sources'
+import { markListPlayed } from '../lib/wordLists'
+import { dayIndex } from '../lib/dailyWord'
+import {
+  loadRound,
+  loadSelectedGrade,
+  loadSelectedSource,
+  pruneOldGames,
+  saveRound,
+  saveSelectedSource,
+} from '../lib/storage'
 import { useWordleGame } from '../hooks/useWordleGame'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
@@ -12,27 +20,66 @@ import { EndBanner } from '../components/EndBanner'
 import { navigate } from '../hooks/useRoute'
 import introHtml from '../content/intro.html?raw'
 
+// If the chosen list was deleted, fall back to the last grade played, so a
+// returning teacher doesn't get the first-visit welcome.
+function loadInitialSource(): GameSource | null {
+  const id = loadSelectedSource()
+  const source = id ? getSource(id) : null
+  if (source) return source
+  const grade = loadSelectedGrade()
+  return grade ? getSource(grade) : null
+}
+
 export function GamePage() {
-  const [gradeId, setGradeId] = useState<GradeId | null>(() => loadSelectedGrade())
-  const [modalOpen, setModalOpen] = useState(() => loadSelectedGrade() === null)
+  const today = useMemo(() => dayIndex(), [])
+  const [source, setSource] = useState<GameSource | null>(loadInitialSource)
+  const [round, setRound] = useState(() => (source ? loadRound(source.id, today) : 1))
+  const [modalOpen, setModalOpen] = useState(source === null)
+  // Only a browser that has never picked a grade or list gets the welcome.
+  const [firstVisit] = useState(() => loadSelectedSource() === null)
 
-  const grade = gradeId ? getGrade(gradeId) : null
+  useEffect(() => pruneOldGames(today), [today])
 
-  const handleSelect = (id: GradeId) => {
-    setGradeId(id)
-    saveSelectedGrade(id)
+  // Playing a list (choosing it, opening the game on it, or moving to its
+  // next word) moves it to the top of the picker.
+  const sourceId = source?.id
+  useEffect(() => {
+    if (sourceId?.startsWith(LIST_PREFIX)) markListPlayed(sourceId.slice(LIST_PREFIX.length))
+  }, [sourceId, round])
+
+  const handleSelect = (id: string) => {
+    const next = getSource(id)
+    if (!next) return
+    saveSelectedSource(id)
+    setSource(next)
+    setRound(loadRound(id, today))
     setModalOpen(false)
+  }
+
+  const nextRound = () => {
+    if (!source) return
+    const n = round + 1
+    saveRound(source.id, today, n)
+    setRound(n)
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <Header rightLink={{ href: '/words', label: 'Word Lists' }} />
+      <Header
+        links={[
+          { href: '/words', label: 'Word Lists', wideOnly: true },
+          { href: '/my-lists', label: 'My Lists' },
+        ]}
+      />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center gap-6 px-4 py-6">
-        {grade ? (
+        {source ? (
           <GameBody
-            key={grade.id}
-            grade={grade}
-            onChangeGrade={() => setModalOpen(true)}
+            key={`${source.id}|${round}`}
+            source={source}
+            day={today}
+            round={round}
+            onChangeSource={() => setModalOpen(true)}
+            onNext={source.size > 1 ? nextRound : undefined}
           />
         ) : (
           <GamePreview />
@@ -41,8 +88,9 @@ export function GamePage() {
       <GradeModal
         open={modalOpen}
         onSelect={handleSelect}
-        onClose={gradeId ? () => setModalOpen(false) : undefined}
-        currentGrade={gradeId}
+        onClose={source ? () => setModalOpen(false) : undefined}
+        currentSource={source?.id ?? null}
+        firstVisit={firstVisit}
       />
       <Footer>
         <Intro />
@@ -140,7 +188,7 @@ function Intro() {
 }
 
 function GamePreview() {
-  const wordLength = GRADES[0]?.list.wordLength ?? 5
+  const wordLength = DEFAULT_WORD_LENGTH
   return (
     <>
       <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-slate-600">
@@ -153,39 +201,46 @@ function GamePreview() {
         currentGuess=""
         invalidShake={false}
       />
-      <div className="h-6" aria-hidden="true" />
+      <div className="h-10" aria-hidden="true" />
       <Keyboard keyStates={{}} onPress={() => {}} disabled />
     </>
   )
 }
 
 interface GameBodyProps {
-  grade: GradeMeta
-  onChangeGrade: () => void
+  source: GameSource
+  day: number
+  round: number
+  onChangeSource: () => void
+  onNext?: () => void
 }
 
-function GameBody({ grade, onChangeGrade }: GameBodyProps) {
-  const game = useWordleGame(grade)
+function GameBody({ source, day, round, onChangeSource, onNext }: GameBodyProps) {
+  const game = useWordleGame(source, day, round)
   const canReset = game.guesses.length > 0 || game.currentGuess.length > 0
+  const isList = source.id.startsWith('list:')
 
   if (!game.answer) {
     return (
       <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-slate-700 ring-1 ring-amber-200">
-        No words configured for {grade.id} yet. Add some to{' '}
-        <code className="font-mono">src/data/grades-{grade.id}.json</code>.
+        {source.label} has no words yet.
       </p>
     )
   }
   return (
     <>
-      <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-slate-600">
-        <span>{grade.label}</span>
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-slate-600">
+        <span>
+          <span className="font-medium text-slate-800">{source.label}</span>
+          {' · '}
+          {round === 1 ? "Today's word" : `Word ${round}`}
+        </span>
         <button
           type="button"
-          onClick={onChangeGrade}
+          onClick={onChangeSource}
           className="rounded-md bg-white px-3 py-1.5 font-medium text-slate-800 ring-1 ring-slate-300 hover:bg-amber-50 hover:ring-amber-400"
         >
-          Change grade
+          {isList ? 'Change list' : 'Change grade'}
         </button>
         <button
           type="button"
@@ -203,14 +258,23 @@ function GameBody({ grade, onChangeGrade }: GameBodyProps) {
         currentGuess={game.currentGuess}
         invalidShake={game.invalidShake}
       />
-      <div className="h-6 text-sm font-medium text-amber-700" aria-live="polite">
-        {game.error}
-      </div>
-      <EndBanner status={game.status} answer={game.answer} />
+      {/* One fixed-height slot under the board: the error while playing, the
+          result once the game ends, so the keyboard never moves. */}
+      {game.status === 'playing' ? (
+        <div
+          className="flex h-10 items-center text-sm font-medium text-amber-700"
+          aria-live="polite"
+        >
+          {game.error}
+        </div>
+      ) : (
+        <EndBanner status={game.status} answer={game.display} onNext={onNext} />
+      )}
       <Keyboard
         keyStates={game.keyStates}
         onPress={game.press}
         disabled={game.status !== 'playing'}
+        extraKeys={source.extraKeys}
       />
     </>
   )

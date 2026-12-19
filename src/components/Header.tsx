@@ -2,11 +2,19 @@ import logo from '../assets/VocabSleuthTransparent.svg'
 import { Link } from './Link'
 import { HowToPlayModal, openHowToPlay, useHowToPlay } from './HowToPlayModal'
 
-interface HeaderProps {
-  rightLink?: { href: string; label: string }
+interface HeaderLink {
+  href: string
+  label: string
+  /** Hidden on phones, where the header has room for two links. */
+  wideOnly?: boolean
 }
 
-export function Header({ rightLink }: HeaderProps) {
+interface HeaderProps {
+  rightLink?: HeaderLink
+  links?: HeaderLink[]
+}
+
+export function Header({ rightLink, links = rightLink ? [rightLink] : [] }: HeaderProps) {
   const { open, setOpen } = useHowToPlay()
   return (
     <header className="w-full border-b border-slate-200 bg-white">
@@ -26,14 +34,18 @@ export function Header({ rightLink }: HeaderProps) {
           >
             How to Play
           </button>
-          {rightLink && (
+          {links.map((link) => (
             <Link
-              href={rightLink.href}
-              className="rounded-md px-2 py-1 text-sm text-slate-700 underline-offset-4 hover:text-amber-700 hover:underline"
+              key={link.href}
+              href={link.href}
+              className={
+                'rounded-md px-2 py-1 text-sm text-slate-700 underline-offset-4 hover:text-amber-700 hover:underline ' +
+                (link.wideOnly ? 'hidden sm:inline' : '')
+              }
             >
-              {rightLink.label}
+              {link.label}
             </Link>
-          )}
+          ))}
         </div>
       </div>
       <HowToPlayModal open={open} onClose={() => setOpen(false)} />

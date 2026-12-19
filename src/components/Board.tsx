@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { LetterState } from '../types'
 import { MAX_GUESSES } from '../hooks/useWordleGame'
 import { Cell } from './Cell'
@@ -43,8 +44,16 @@ export function Board({
     }
   }
 
+  // Tiles shrink to fit long words on a phone: at most 3.5rem each, and never
+  // wider together than the screen minus the page's padding.
+  const gaps = (wordLength - 1) * 0.375
+  const tileSize = `min(3.5rem, calc((100vw - 2rem - ${gaps}rem) / ${wordLength}))`
+
   return (
-    <div className="flex flex-col items-center gap-1.5">
+    <div
+      className="flex flex-col items-center gap-1.5"
+      style={{ '--tile': tileSize } as CSSProperties}
+    >
       {rows.map((row, r) => (
         <div
           key={r}

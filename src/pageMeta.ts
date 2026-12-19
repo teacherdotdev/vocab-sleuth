@@ -24,6 +24,12 @@ export const PAGES: PageMeta[] = [
       'Every answer word in Vocab Sleuth, sorted by grade band: four-letter words for grades 1–2 and 3–4, five-letter words for grades 4–8.',
   },
   {
+    path: '/my-lists',
+    title: 'Make Your Own Word Lists | Vocab Sleuth',
+    description:
+      'Turn your spelling, vocabulary or subject words into a Wordle-style game, in English, French, Spanish, German or any Latin-alphabet language. Lists stay in your browser.',
+  },
+  {
     path: '/about',
     title: 'About Vocab Sleuth and the EdTech-a-thon',
     description:

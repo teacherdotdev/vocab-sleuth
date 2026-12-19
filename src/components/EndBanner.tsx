@@ -3,26 +3,34 @@ import type { GameStatus } from '../types'
 interface EndBannerProps {
   status: GameStatus
   answer: string | null
+  /** Shown when there's another word to play. */
+  onNext?: () => void
 }
 
-export function EndBanner({ status, answer }: EndBannerProps) {
+export function EndBanner({ status, answer, onNext }: EndBannerProps) {
   if (status === 'playing') return null
-  const won = status === 'won'
   return (
     <div
-      className={
-        'rounded-lg px-4 py-3 text-center text-sm font-semibold ring-1 ' +
-        (won
-          ? 'bg-slate-800 text-white ring-slate-800'
-          : 'bg-white text-slate-900 ring-amber-300')
-      }
+      className="flex min-h-10 flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center"
+      aria-live="polite"
     >
-      {won ? (
-        <span>Nice work — you got it!</span>
-      ) : (
-        <span>
-          Out of guesses. The word was <span className="font-bold">{answer}</span>.
-        </span>
+      <p className="text-base font-semibold text-slate-800">
+        {status === 'won' ? (
+          'Nice work — you got it!'
+        ) : (
+          <>
+            Out of guesses. The word was <span className="font-bold">{answer}</span>.
+          </>
+        )}
+      </p>
+      {onNext && (
+        <button
+          type="button"
+          onClick={onNext}
+          className="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-slate-800 ring-1 ring-slate-300 hover:bg-amber-50 hover:ring-amber-400"
+        >
+          Play another word
+        </button>
       )}
     </div>
   )

@@ -18,4 +18,6 @@ export type GameStatus = 'playing' | 'won' | 'lost'
 
 export interface PersistedGame {
   guesses: string[]
+  /** Missing in games saved before custom word lists. */
+  answer?: string
 }

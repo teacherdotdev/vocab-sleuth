@@ -21,7 +21,7 @@ export function Cell({ letter, state }: CellProps) {
   return (
     <div
       className={
-        'flex h-14 w-14 items-center justify-center border-2 text-2xl font-bold uppercase ' +
+        'flex size-(--tile) items-center justify-center border-2 text-[calc(var(--tile)*0.43)] font-bold ' +
         STATE_CLASSES[state]
       }
     >

@@ -28,8 +28,9 @@ export function PrivacyPage() {
             </a>{' '}
             for details. We do not share, sell, or otherwise transfer any
             visitor data to third parties. Vocab Sleuth stores your selected
-            grade and today's progress in your browser's local storage, and 
-            that information never leaves your device.
+            grade or word list, the word lists you make, and the last week's
+            games in your browser's local storage, and that information never
+            leaves your device unless you download a backup.
           </p>
           <p className="mt-4 text-sm leading-relaxed text-slate-700">
             Questions or concerns? Email{' '}
